@@ -1,18 +1,19 @@
-"use client";
+'use client';
 
-import { useEffect, useState, useCallback } from "react";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { Search, LayoutGrid, LayoutList, Loader2, Users, MessageCircle, Mail, DollarSign } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { CustomerTable } from "@/components/customer-table";
-import { CustomerCard } from "@/components/customer-card";
-import { AddCustomerDialog } from "@/components/add-customer-dialog";
-import { EditCustomerDialog } from "@/components/edit-customer-dialog";
-import { DeleteCustomerDialog } from "@/components/delete-customer-dialog";
-import { toast } from "sonner";
+import { useEffect, useState, useCallback } from 'react';
+import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
+import { Search, LayoutGrid, LayoutList, Loader2, Users, MessageCircle, Mail, DollarSign } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { CustomerTable } from '@/components/customer-table';
+import { CustomerCard } from '@/components/customer-card';
+import { AddCustomerDialog } from '@/components/add-customer-dialog';
+import { EditCustomerDialog } from '@/components/edit-customer-dialog';
+import { DeleteCustomerDialog } from '@/components/delete-customer-dialog';
+import { DailyGoalTracker, refreshDailyGoal } from '@/components/daily-goal-tracker';
+import { toast } from 'sonner';
 
 interface Customer {
   id: string;
@@ -31,57 +32,80 @@ export default function DashboardPage() {
   const router = useRouter();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
-  
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+
   // Dialog states
   const [editCustomerId, setEditCustomerId] = useState<string | null>(null);
   const [deleteCustomer, setDeleteCustomer] = useState<{ id: string; name: string } | null>(null);
 
   const fetchCustomers = useCallback(async () => {
     try {
-      const response = await fetch("/api/customers");
+      const response = await fetch('/api/customers');
       if (response.ok) {
         const data = await response.json();
         setCustomers(data);
       }
     } catch {
-      toast.error("Failed to fetch customers");
+      toast.error('Failed to fetch customers');
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/login");
-    } else if (status === "authenticated") {
+    if (status === 'unauthenticated') {
+      router.push('/login');
+    } else if (status === 'authenticated') {
       fetchCustomers();
     }
   }, [status, router, fetchCustomers]);
 
-  const handleToggleStatus = async (id: string, field: "dmSent" | "hasImessage" | "offerSent", value: boolean) => {
+  const handleToggleStatus = async (id: string, field: 'dmSent' | 'hasImessage' | 'offerSent', value: boolean) => {
+    // Optimistically update UI
+    setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
+    
     try {
+      // If toggling dmSent ON, also set firstDmDate to today
+      const updateData: Record<string, unknown> = { [field]: value };
+      if (field === 'dmSent' && value) {
+        const customer = customers.find((c) => c.id === id);
+        if (customer && !customer.firstDmDate) {
+          updateData.firstDmDate = new Date().toISOString();
+        }
+      }
+      
       const response = await fetch(`/api/customers/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [field]: value }),
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updateData),
       });
 
       if (response.ok) {
-        setCustomers((prev) =>
-          prev.map((c) => (c.id === id ? { ...c, [field]: value } : c))
-        );
-        toast.success("Status updated");
+        const updatedCustomer = await response.json();
+        setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, ...updatedCustomer } : c)));
+        toast.success('Status updated');
+        
+        // Refresh daily goal tracker if dmSent changed
+        if (field === 'dmSent') {
+          refreshDailyGoal();
+        }
+      } else {
+        // Revert on error
+        setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: !value } : c)));
+        toast.error('Failed to update status');
       }
     } catch {
-      toast.error("Failed to update status");
+      // Revert on error
+      setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: !value } : c)));
+      toast.error('Failed to update status');
     }
   };
 
-  const filteredCustomers = customers.filter((customer) =>
-    customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (customer.instagramUrl?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false)
+  const filteredCustomers = customers.filter(
+    (customer) =>
+      customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (customer.instagramUrl?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false)
   );
 
   // Stats
@@ -92,7 +116,7 @@ export default function DashboardPage() {
     offerSent: customers.filter((c) => c.offerSent).length,
   };
 
-  if (status === "loading" || isLoading) {
+  if (status === 'loading' || isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -102,6 +126,13 @@ export default function DashboardPage() {
 
   return (
     <div className="container mx-auto px-4 py-6 space-y-6">
+      {/* Daily Goal Tracker */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2">
+          <DailyGoalTracker />
+        </div>
+      </div>
+
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
@@ -111,7 +142,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <p className="text-2xl font-bold">{stats.total}</p>
-              <p className="text-sm text-muted-foreground">Total Customers</p>
+              <p className="text-sm text-muted-foreground">Total Leads</p>
             </div>
           </CardContent>
         </Card>
@@ -155,7 +186,7 @@ export default function DashboardPage() {
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search customers..."
+            placeholder="Search leads..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -164,18 +195,18 @@ export default function DashboardPage() {
         <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           <div className="flex items-center border rounded-lg p-1">
             <Button
-              variant={viewMode === "table" ? "secondary" : "ghost"}
+              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
               size="icon"
               className="h-8 w-8"
-              onClick={() => setViewMode("table")}
+              onClick={() => setViewMode('table')}
             >
               <LayoutList className="h-4 w-4" />
             </Button>
             <Button
-              variant={viewMode === "grid" ? "secondary" : "ghost"}
+              variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
               size="icon"
               className="h-8 w-8"
-              onClick={() => setViewMode("grid")}
+              onClick={() => setViewMode('grid')}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
@@ -185,7 +216,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Customer List */}
-      {viewMode === "table" ? (
+      {viewMode === 'table' ? (
         <div className="hidden sm:block">
           <CustomerTable
             customers={filteredCustomers}
@@ -200,11 +231,13 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Grid View (always shown on mobile, optional on desktop) */}
-      {viewMode === "grid" || viewMode === "table" ? (
-        <div className={`grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 ${viewMode === "table" ? "sm:hidden" : ""}`}>
+      {viewMode === 'grid' || viewMode === 'table' ? (
+        <div
+          className={`grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 ${viewMode === 'table' ? 'sm:hidden' : ''}`}
+        >
           {filteredCustomers.length === 0 ? (
             <div className="col-span-full text-center py-12 text-muted-foreground">
-              <p>No customers yet. Add your first customer to get started!</p>
+              <p>No leads yet. Add your first lead to get started!</p>
             </div>
           ) : (
             filteredCustomers.map((customer) => (
@@ -216,6 +249,7 @@ export default function DashboardPage() {
                   const c = customers.find((cust) => cust.id === id);
                   if (c) setDeleteCustomer({ id, name: c.name });
                 }}
+                onToggleStatus={handleToggleStatus}
               />
             ))
           )}
@@ -233,7 +267,7 @@ export default function DashboardPage() {
       {/* Delete Dialog */}
       <DeleteCustomerDialog
         customerId={deleteCustomer?.id ?? null}
-        customerName={deleteCustomer?.name ?? ""}
+        customerName={deleteCustomer?.name ?? ''}
         open={!!deleteCustomer}
         onOpenChange={(open) => !open && setDeleteCustomer(null)}
         onCustomerDeleted={fetchCustomers}
@@ -241,4 +275,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

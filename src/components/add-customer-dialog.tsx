@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { CustomerForm, CustomerFormData } from "@/components/customer-form";
 import { toast } from "sonner";
+import { triggerSmallCelebration } from "./celebration";
+import { refreshDailyGoal } from "./daily-goal-tracker";
 
 interface AddCustomerDialogProps {
   onCustomerAdded: () => void;
@@ -37,8 +39,15 @@ export function AddCustomerDialog({ onCustomerAdded }: AddCustomerDialogProps) {
         throw new Error(error.error || "Failed to create customer");
       }
 
-      toast.success("Customer added successfully!");
+      toast.success("New lead added! Keep going! 🚀");
       setOpen(false);
+      
+      // Celebrate new lead
+      triggerSmallCelebration();
+      
+      // Refresh daily goal tracker
+      refreshDailyGoal();
+      
       onCustomerAdded();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong");

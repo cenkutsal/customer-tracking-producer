@@ -3,7 +3,6 @@
 import { format } from "date-fns";
 import { Instagram, MessageCircle, Mail, DollarSign, Calendar, MoreVertical, Pencil, Trash2, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 interface Customer {
   id: string;
@@ -28,9 +28,42 @@ interface CustomerCardProps {
   customer: Customer;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  onToggleStatus?: (id: string, field: "dmSent" | "hasImessage" | "offerSent", value: boolean) => void;
 }
 
-export function CustomerCard({ customer, onEdit, onDelete }: CustomerCardProps) {
+interface ToggleBadgeProps {
+  active: boolean;
+  onClick?: () => void;
+  icon: React.ReactNode;
+  labelActive: string;
+  labelInactive: string;
+  activeClassName?: string;
+}
+
+function ToggleBadge({ active, onClick, icon, labelActive, labelInactive, activeClassName }: ToggleBadgeProps) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      className={cn(
+        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200",
+        "border cursor-pointer select-none",
+        "hover:scale-105 active:scale-95",
+        active
+          ? cn("bg-primary text-primary-foreground border-primary shadow-sm", activeClassName)
+          : "bg-secondary text-secondary-foreground border-secondary/50 hover:bg-secondary/80"
+      )}
+    >
+      {icon}
+      {active ? labelActive : labelInactive}
+    </button>
+  );
+}
+
+export function CustomerCard({ customer, onEdit, onDelete, onToggleStatus }: CustomerCardProps) {
   return (
     <Card className="group hover:shadow-md transition-shadow">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
@@ -74,18 +107,30 @@ export function CustomerCard({ customer, onEdit, onDelete }: CustomerCardProps) 
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <Badge variant={customer.dmSent ? "default" : "secondary"} className="gap-1">
-            <MessageCircle className="h-3 w-3" />
-            DM {customer.dmSent ? "Sent" : "Pending"}
-          </Badge>
-          <Badge variant={customer.hasImessage ? "default" : "secondary"} className="gap-1">
-            <Mail className="h-3 w-3" />
-            iMessage {customer.hasImessage ? "Yes" : "No"}
-          </Badge>
-          <Badge variant={customer.offerSent ? "default" : "secondary"} className="gap-1">
-            <DollarSign className="h-3 w-3" />
-            Offer {customer.offerSent ? "Sent" : "Pending"}
-          </Badge>
+          <ToggleBadge
+            active={customer.dmSent}
+            onClick={() => onToggleStatus?.(customer.id, "dmSent", !customer.dmSent)}
+            icon={<MessageCircle className="h-3 w-3" />}
+            labelActive="DM Sent"
+            labelInactive="DM Pending"
+            activeClassName="bg-blue-500 border-blue-500"
+          />
+          <ToggleBadge
+            active={customer.hasImessage}
+            onClick={() => onToggleStatus?.(customer.id, "hasImessage", !customer.hasImessage)}
+            icon={<Mail className="h-3 w-3" />}
+            labelActive="iMessage Yes"
+            labelInactive="iMessage No"
+            activeClassName="bg-green-500 border-green-500"
+          />
+          <ToggleBadge
+            active={customer.offerSent}
+            onClick={() => onToggleStatus?.(customer.id, "offerSent", !customer.offerSent)}
+            icon={<DollarSign className="h-3 w-3" />}
+            labelActive="Offer Sent"
+            labelInactive="Offer Pending"
+            activeClassName="bg-amber-500 border-amber-500"
+          />
         </div>
         {customer.firstDmDate && (
           <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -100,4 +145,3 @@ export function CustomerCard({ customer, onEdit, onDelete }: CustomerCardProps) 
     </Card>
   );
 }
-
