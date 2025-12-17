@@ -54,26 +54,18 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = 'Save' }: Cu
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-2">
-        <Label htmlFor="name">Customer Name *</Label>
-        <Input
-          id="name"
-          value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder="Artist name or handle"
-          required
-          disabled={isLoading}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="instagram">Instagram URL</Label>
+        <Label htmlFor="instagram">Instagram URL *</Label>
         <Input
           id="instagram"
           value={formData.instagramUrl}
           onChange={(e) => setFormData({ ...formData, instagramUrl: e.target.value })}
-          placeholder="https://instagram.com/username"
+          placeholder="https://instagram.com/username or @username"
+          required
           disabled={isLoading}
         />
+        <p className="text-xs text-muted-foreground">
+          The lead name will be automatically set from the Instagram handle
+        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -162,7 +154,7 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = 'Save' }: Cu
           id="notes"
           value={formData.notes}
           onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-          placeholder="Any additional notes about this customer..."
+          placeholder="Any additional notes about this lead..."
           className="flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
           disabled={isLoading}
         />

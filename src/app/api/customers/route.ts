@@ -2,6 +2,16 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
+/**
+ * Extract Instagram handle from various URL formats
+ * Handles: instagram.com/username, @username, or just username
+ */
+function extractInstagramHandle(url: string): string {
+  const cleaned = url.trim().replace(/\/$/, ''); // Remove trailing slash
+  const match = cleaned.match(/(?:(?:https?:\/\/)?(?:www\.)?instagram\.com\/)?@?([a-zA-Z0-9._]+)/);
+  return match ? match[1] : cleaned;
+}
+
 export async function GET() {
   try {
     const session = await auth();
@@ -34,31 +44,33 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, instagramUrl, dmSent, hasImessage, offerSent, firstDmDate, notes } = body;
+    const { instagramUrl, dmSent, hasImessage, offerSent, firstDmDate, notes } = body;
 
-    if (!name) {
+    // Instagram URL is now required
+    if (!instagramUrl) {
       return NextResponse.json(
-        { error: "Name is required" },
+        { error: "Instagram URL is required" },
         { status: 400 }
       );
     }
 
     // Check for duplicate Instagram URL
-    if (instagramUrl) {
-      const existing = await prisma.customer.findFirst({
-        where: {
-          userId: session.user.id,
-          instagramUrl: instagramUrl,
-        },
-      });
+    const existing = await prisma.customer.findFirst({
+      where: {
+        userId: session.user.id,
+        instagramUrl: instagramUrl,
+      },
+    });
 
-      if (existing) {
-        return NextResponse.json(
-          { error: "A lead with this Instagram URL already exists" },
-          { status: 400 }
-        );
-      }
+    if (existing) {
+      return NextResponse.json(
+        { error: "A lead with this Instagram URL already exists" },
+        { status: 400 }
+      );
     }
+
+    // Auto-extract name from Instagram handle
+    const name = extractInstagramHandle(instagramUrl);
 
     // Auto-set firstDmDate to today if dmSent is true and no date provided
     let computedFirstDmDate: Date | null = firstDmDate ? new Date(firstDmDate) : null;
@@ -88,4 +100,3 @@ export async function POST(req: Request) {
     );
   }
 }
-

@@ -2,6 +2,16 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 
+/**
+ * Extract Instagram handle from various URL formats
+ * Handles: instagram.com/username, @username, or just username
+ */
+function extractInstagramHandle(url: string): string {
+  const cleaned = url.trim().replace(/\/$/, ''); // Remove trailing slash
+  const match = cleaned.match(/(?:(?:https?:\/\/)?(?:www\.)?instagram\.com\/)?@?([a-zA-Z0-9._]+)/);
+  return match ? match[1] : cleaned;
+}
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -55,17 +65,29 @@ export async function PATCH(
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
 
+    // Build update data
+    const updateData: Record<string, unknown> = {};
+
+    // If instagramUrl is being updated, auto-update the name
+    if (body.instagramUrl !== undefined) {
+      updateData.instagramUrl = body.instagramUrl;
+      if (body.instagramUrl) {
+        updateData.name = extractInstagramHandle(body.instagramUrl);
+      }
+    }
+
+    // Handle other fields
+    if (body.dmSent !== undefined) updateData.dmSent = body.dmSent;
+    if (body.hasImessage !== undefined) updateData.hasImessage = body.hasImessage;
+    if (body.offerSent !== undefined) updateData.offerSent = body.offerSent;
+    if (body.firstDmDate !== undefined) {
+      updateData.firstDmDate = body.firstDmDate ? new Date(body.firstDmDate) : null;
+    }
+    if (body.notes !== undefined) updateData.notes = body.notes;
+
     const customer = await prisma.customer.update({
       where: { id },
-      data: {
-        name: body.name,
-        instagramUrl: body.instagramUrl,
-        dmSent: body.dmSent,
-        hasImessage: body.hasImessage,
-        offerSent: body.offerSent,
-        firstDmDate: body.firstDmDate ? new Date(body.firstDmDate) : null,
-        notes: body.notes,
-      },
+      data: updateData,
     });
 
     return NextResponse.json(customer);
@@ -112,4 +134,3 @@ export async function DELETE(
     );
   }
 }
-
