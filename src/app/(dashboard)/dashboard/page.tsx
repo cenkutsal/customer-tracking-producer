@@ -64,7 +64,7 @@ export default function DashboardPage() {
   const handleToggleStatus = async (id: string, field: 'dmSent' | 'hasImessage' | 'offerSent', value: boolean) => {
     // Optimistically update UI
     setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
-    
+
     try {
       // If toggling dmSent ON, also set firstDmDate to today
       const updateData: Record<string, unknown> = { [field]: value };
@@ -74,7 +74,7 @@ export default function DashboardPage() {
           updateData.firstDmDate = new Date().toISOString();
         }
       }
-      
+
       const response = await fetch(`/api/customers/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -85,7 +85,7 @@ export default function DashboardPage() {
         const updatedCustomer = await response.json();
         setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, ...updatedCustomer } : c)));
         toast.success('Status updated');
-        
+
         // Refresh daily goal tracker if dmSent changed
         if (field === 'dmSent') {
           refreshDailyGoal();
