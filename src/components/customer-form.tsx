@@ -1,15 +1,15 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { format } from "date-fns";
-import { CalendarIcon, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import { cn } from "@/lib/utils";
+import { useState } from 'react';
+import { format } from 'date-fns';
+import { CalendarIcon, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 
 export interface CustomerFormData {
   name: string;
@@ -28,16 +28,16 @@ interface CustomerFormProps {
 }
 
 const defaultData: CustomerFormData = {
-  name: "",
-  instagramUrl: "",
+  name: '',
+  instagramUrl: '',
   dmSent: false,
   hasImessage: false,
   offerSent: false,
   firstDmDate: undefined,
-  notes: "",
+  notes: '',
 };
 
-export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: CustomerFormProps) {
+export function CustomerForm({ initialData, onSubmit, submitLabel = 'Save' }: CustomerFormProps) {
   const [formData, setFormData] = useState<CustomerFormData>(initialData || defaultData);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -78,7 +78,9 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: Cu
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-          <Label htmlFor="dmSent" className="cursor-pointer">DM Sent</Label>
+          <Label htmlFor="dmSent" className="cursor-pointer">
+            DM Sent
+          </Label>
           <Switch
             id="dmSent"
             checked={formData.dmSent}
@@ -95,7 +97,9 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: Cu
         </div>
 
         <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-          <Label htmlFor="hasImessage" className="cursor-pointer">Has iMessage</Label>
+          <Label htmlFor="hasImessage" className="cursor-pointer">
+            Has iMessage
+          </Label>
           <Switch
             id="hasImessage"
             checked={formData.hasImessage}
@@ -105,7 +109,9 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: Cu
         </div>
 
         <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-          <Label htmlFor="offerSent" className="cursor-pointer">Offer Sent</Label>
+          <Label htmlFor="offerSent" className="cursor-pointer">
+            Offer Sent
+          </Label>
           <Switch
             id="offerSent"
             checked={formData.offerSent}
@@ -122,13 +128,13 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: Cu
             <Button
               variant="outline"
               className={cn(
-                "w-full justify-start text-left font-normal",
-                !formData.firstDmDate && "text-muted-foreground"
+                'w-full justify-start text-left font-normal',
+                !formData.firstDmDate && 'text-muted-foreground'
               )}
               disabled={isLoading}
             >
               <CalendarIcon className="mr-2 h-4 w-4" />
-              {formData.firstDmDate ? format(formData.firstDmDate, "PPP") : "Select a date"}
+              {formData.firstDmDate ? format(formData.firstDmDate, 'PPP') : 'Select a date'}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
@@ -161,4 +167,3 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: Cu
     </form>
   );
 }
-
