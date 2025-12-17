@@ -82,7 +82,14 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = "Save" }: Cu
           <Switch
             id="dmSent"
             checked={formData.dmSent}
-            onCheckedChange={(checked) => setFormData({ ...formData, dmSent: checked })}
+            onCheckedChange={(checked) => {
+              // Auto-set firstDmDate to today when toggling DM Sent ON
+              const updates: Partial<CustomerFormData> = { dmSent: checked };
+              if (checked && !formData.firstDmDate) {
+                updates.firstDmDate = new Date();
+              }
+              setFormData({ ...formData, ...updates });
+            }}
             disabled={isLoading}
           />
         </div>

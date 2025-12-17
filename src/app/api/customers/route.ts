@@ -43,6 +43,12 @@ export async function POST(req: Request) {
       );
     }
 
+    // Auto-set firstDmDate to today if dmSent is true and no date provided
+    let computedFirstDmDate: Date | null = firstDmDate ? new Date(firstDmDate) : null;
+    if (dmSent && !computedFirstDmDate) {
+      computedFirstDmDate = new Date();
+    }
+
     const customer = await prisma.customer.create({
       data: {
         name,
@@ -50,7 +56,7 @@ export async function POST(req: Request) {
         dmSent: dmSent || false,
         hasImessage: hasImessage || false,
         offerSent: offerSent || false,
-        firstDmDate: firstDmDate ? new Date(firstDmDate) : null,
+        firstDmDate: computedFirstDmDate,
         notes,
         userId: session.user.id,
       },

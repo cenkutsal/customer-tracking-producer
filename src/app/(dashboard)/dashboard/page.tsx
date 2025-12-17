@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Search, LayoutGrid, LayoutList, Loader2, Users, MessageCircle, Mail, DollarSign } from 'lucide-react';
@@ -13,6 +13,7 @@ import { AddCustomerDialog } from '@/components/add-customer-dialog';
 import { EditCustomerDialog } from '@/components/edit-customer-dialog';
 import { DeleteCustomerDialog } from '@/components/delete-customer-dialog';
 import { DailyGoalTracker, refreshDailyGoal } from '@/components/daily-goal-tracker';
+import { LeadFilters, FilterState } from '@/components/lead-filters';
 import { toast } from 'sonner';
 
 interface Customer {
@@ -34,6 +35,13 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  
+  // Filter state - default to showing leads NOT DM'd yet
+  const [filters, setFilters] = useState<FilterState>({
+    dmSent: 'no',
+    hasImessage: 'all',
+    offerSent: 'all',
+  });
 
   // Dialog states
   const [editCustomerId, setEditCustomerId] = useState<string | null>(null);
@@ -102,19 +110,39 @@ export default function DashboardPage() {
     }
   };
 
-  const filteredCustomers = customers.filter(
-    (customer) =>
-      customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (customer.instagramUrl?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false)
-  );
-
-  // Stats
-  const stats = {
+  // Stats (always from all customers, not filtered)
+  const stats = useMemo(() => ({
     total: customers.length,
     dmSent: customers.filter((c) => c.dmSent).length,
     hasImessage: customers.filter((c) => c.hasImessage).length,
     offerSent: customers.filter((c) => c.offerSent).length,
-  };
+  }), [customers]);
+
+  // Apply search and filters
+  const filteredCustomers = useMemo(() => {
+    return customers.filter((customer) => {
+      // Search filter
+      const matchesSearch =
+        customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (customer.instagramUrl?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
+      
+      if (!matchesSearch) return false;
+
+      // DM Sent filter
+      if (filters.dmSent === 'yes' && !customer.dmSent) return false;
+      if (filters.dmSent === 'no' && customer.dmSent) return false;
+
+      // iMessage filter
+      if (filters.hasImessage === 'yes' && !customer.hasImessage) return false;
+      if (filters.hasImessage === 'no' && customer.hasImessage) return false;
+
+      // Offer Sent filter
+      if (filters.offerSent === 'yes' && !customer.offerSent) return false;
+      if (filters.offerSent === 'no' && customer.offerSent) return false;
+
+      return true;
+    });
+  }, [customers, searchQuery, filters]);
 
   if (status === 'loading' || isLoading) {
     return (
@@ -215,6 +243,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Filters */}
+      <LeadFilters filters={filters} onFiltersChange={setFilters} counts={stats} />
+
+      {/* Filtered results count */}
+      {(filters.dmSent !== 'all' || filters.hasImessage !== 'all' || filters.offerSent !== 'all') && (
+        <p className="text-sm text-muted-foreground">
+          Showing {filteredCustomers.length} of {stats.total} leads
+        </p>
+      )}
+
       {/* Customer List */}
       {viewMode === 'table' ? (
         <div className="hidden sm:block">
@@ -237,7 +275,11 @@ export default function DashboardPage() {
         >
           {filteredCustomers.length === 0 ? (
             <div className="col-span-full text-center py-12 text-muted-foreground">
-              <p>No leads yet. Add your first lead to get started!</p>
+              {stats.total === 0 ? (
+                <p>No leads yet. Add your first lead to get started!</p>
+              ) : (
+                <p>No leads match your filters. Try adjusting the filters above.</p>
+              )}
             </div>
           ) : (
             filteredCustomers.map((customer) => (
