@@ -43,6 +43,23 @@ export async function POST(req: Request) {
       );
     }
 
+    // Check for duplicate Instagram URL
+    if (instagramUrl) {
+      const existing = await prisma.customer.findFirst({
+        where: {
+          userId: session.user.id,
+          instagramUrl: instagramUrl,
+        },
+      });
+
+      if (existing) {
+        return NextResponse.json(
+          { error: "A lead with this Instagram URL already exists" },
+          { status: 400 }
+        );
+      }
+    }
+
     // Auto-set firstDmDate to today if dmSent is true and no date provided
     let computedFirstDmDate: Date | null = firstDmDate ? new Date(firstDmDate) : null;
     if (dmSent && !computedFirstDmDate) {
