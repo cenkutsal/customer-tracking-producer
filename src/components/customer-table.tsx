@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { Instagram, MoreVertical, Pencil, Trash2, ExternalLink, Check, X, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -37,6 +38,10 @@ interface CustomerTableProps {
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string, field: "dmSent" | "hasImessage" | "offerSent", value: boolean) => void;
+  selectedIds?: Set<string>;
+  onSelectOne?: (id: string, selected: boolean) => void;
+  onSelectAll?: (selected: boolean) => void;
+  allSelected?: boolean;
 }
 
 function StatusBadge({ active, label, disabled, locked }: { active: boolean; label: string; disabled?: boolean; locked?: boolean }) {
@@ -55,11 +60,22 @@ function StatusBadge({ active, label, disabled, locked }: { active: boolean; lab
   );
 }
 
-export function CustomerTable({ customers, onEdit, onDelete, onToggleStatus }: CustomerTableProps) {
+export function CustomerTable({ 
+  customers, 
+  onEdit, 
+  onDelete, 
+  onToggleStatus,
+  selectedIds = new Set(),
+  onSelectOne,
+  onSelectAll,
+  allSelected = false,
+}: CustomerTableProps) {
+  const someSelected = selectedIds.size > 0 && !allSelected;
+
   if (customers.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p>No customers yet. Add your first customer to get started!</p>
+        <p>No leads yet. Add your first lead to get started!</p>
       </div>
     );
   }
@@ -69,6 +85,14 @@ export function CustomerTable({ customers, onEdit, onDelete, onToggleStatus }: C
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-[40px]">
+              <Checkbox
+                checked={allSelected}
+                indeterminate={someSelected}
+                onCheckedChange={(checked) => onSelectAll?.(checked)}
+                aria-label="Select all"
+              />
+            </TableHead>
             <TableHead>Name</TableHead>
             <TableHead className="hidden md:table-cell">Instagram</TableHead>
             <TableHead>DM Sent</TableHead>
@@ -80,7 +104,17 @@ export function CustomerTable({ customers, onEdit, onDelete, onToggleStatus }: C
         </TableHeader>
         <TableBody>
           {customers.map((customer) => (
-            <TableRow key={customer.id}>
+            <TableRow 
+              key={customer.id}
+              className={cn(selectedIds.has(customer.id) && "bg-muted/50")}
+            >
+              <TableCell>
+                <Checkbox
+                  checked={selectedIds.has(customer.id)}
+                  onCheckedChange={(checked) => onSelectOne?.(customer.id, checked)}
+                  aria-label={`Select ${customer.name}`}
+                />
+              </TableCell>
               <TableCell className="font-medium">{customer.name}</TableCell>
               <TableCell className="hidden md:table-cell">
                 {customer.instagramUrl ? (
@@ -158,4 +192,3 @@ export function CustomerTable({ customers, onEdit, onDelete, onToggleStatus }: C
     </div>
   );
 }
-

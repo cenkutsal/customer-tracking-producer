@@ -57,19 +57,19 @@ export function AddCustomerDialog({ onCustomerAdded }: AddCustomerDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="bg-green-500 hover:bg-green-600 text-white shadow-md">
           <Plus className="mr-2 h-4 w-4" />
-          Add Customer
+          Add New Lead
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add New Customer</DialogTitle>
+          <DialogTitle>Add New Lead</DialogTitle>
           <DialogDescription>
-            Add a new potential customer to track in your beat-selling pipeline.
+            Add a new potential lead to track in your beat-selling pipeline.
           </DialogDescription>
         </DialogHeader>
-        <CustomerForm onSubmit={handleSubmit} submitLabel="Add Customer" />
+        <CustomerForm onSubmit={handleSubmit} submitLabel="Add Lead" />
       </DialogContent>
     </Dialog>
   );

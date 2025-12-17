@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { Instagram, MessageCircle, Mail, DollarSign, Calendar, MoreVertical, Pencil, Trash2, ExternalLink, Lock } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +30,8 @@ interface CustomerCardProps {
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
   onToggleStatus?: (id: string, field: "dmSent" | "hasImessage" | "offerSent", value: boolean) => void;
+  selected?: boolean;
+  onSelect?: (selected: boolean) => void;
 }
 
 interface ToggleBadgeProps {
@@ -70,10 +73,23 @@ function ToggleBadge({ active, onClick, icon, labelActive, labelInactive, active
   );
 }
 
-export function CustomerCard({ customer, onEdit, onDelete, onToggleStatus }: CustomerCardProps) {
+export function CustomerCard({ customer, onEdit, onDelete, onToggleStatus, selected, onSelect }: CustomerCardProps) {
   return (
-    <Card className="group hover:shadow-md transition-shadow">
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+    <Card className={cn(
+      "group hover:shadow-md transition-shadow relative",
+      selected && "ring-2 ring-primary bg-muted/30"
+    )}>
+      {/* Checkbox overlay */}
+      <div className="absolute top-3 left-3 z-10">
+        <Checkbox
+          checked={selected}
+          onCheckedChange={(checked) => onSelect?.(checked)}
+          aria-label={`Select ${customer.name}`}
+          className="bg-background"
+        />
+      </div>
+      
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2 pl-10">
         <div className="space-y-1">
           <h3 className="font-semibold leading-none">{customer.name}</h3>
           {customer.instagramUrl && (

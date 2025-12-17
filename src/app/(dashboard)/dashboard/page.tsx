@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { Search, LayoutGrid, LayoutList, Loader2, Users, MessageCircle, Mail, DollarSign } from 'lucide-react';
+import { Search, LayoutGrid, LayoutList, Loader2, Users, MessageCircle, Mail, DollarSign, Trash2, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,6 +14,16 @@ import { EditCustomerDialog } from '@/components/edit-customer-dialog';
 import { DeleteCustomerDialog } from '@/components/delete-customer-dialog';
 import { DailyGoalTracker, refreshDailyGoal } from '@/components/daily-goal-tracker';
 import { LeadFilters, FilterState } from '@/components/lead-filters';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 
 interface Customer {
@@ -42,6 +52,11 @@ export default function DashboardPage() {
     hasImessage: 'all',
     offerSent: 'all',
   });
+
+  // Selection state for bulk operations
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Dialog states
   const [editCustomerId, setEditCustomerId] = useState<string | null>(null);
@@ -110,6 +125,60 @@ export default function DashboardPage() {
     }
   };
 
+  // Selection handlers
+  const handleSelectOne = (id: string, selected: boolean) => {
+    setSelectedIds((prev) => {
+      const newSet = new Set(prev);
+      if (selected) {
+        newSet.add(id);
+      } else {
+        newSet.delete(id);
+      }
+      return newSet;
+    });
+  };
+
+  const handleSelectAll = (selected: boolean) => {
+    if (selected) {
+      setSelectedIds(new Set(filteredCustomers.map((c) => c.id)));
+    } else {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  // Bulk delete handler
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    
+    setIsDeleting(true);
+    try {
+      const response = await fetch('/api/customers/bulk', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        toast.success(result.message);
+        setSelectedIds(new Set());
+        fetchCustomers();
+        refreshDailyGoal();
+      } else {
+        toast.error('Failed to delete leads');
+      }
+    } catch {
+      toast.error('Failed to delete leads');
+    } finally {
+      setIsDeleting(false);
+      setShowBulkDeleteDialog(false);
+    }
+  };
+
   // Stats (always from all customers, not filtered)
   const stats = useMemo(() => ({
     total: customers.length,
@@ -144,6 +213,10 @@ export default function DashboardPage() {
     });
   }, [customers, searchQuery, filters]);
 
+  // Check if all filtered customers are selected
+  const allSelected = filteredCustomers.length > 0 && filteredCustomers.every((c) => selectedIds.has(c.id));
+  const someSelected = selectedIds.size > 0;
+
   if (status === 'loading' || isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -153,7 +226,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-6 space-y-6">
+    <div className="container mx-auto px-4 py-6 space-y-6 pb-24">
       {/* Daily Goal Tracker */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2">
@@ -211,35 +284,35 @@ export default function DashboardPage() {
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search leads..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex items-center border rounded-lg p-1">
-            <Button
-              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setViewMode('table')}
-            >
-              <LayoutList className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-              size="icon"
-              className="h-8 w-8"
-              onClick={() => setViewMode('grid')}
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-          </div>
+        <div className="flex items-center gap-3 w-full sm:w-auto">
           <AddCustomerDialog onCustomerAdded={fetchCustomers} />
+          <div className="relative flex-1 sm:w-72">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search leads..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+        </div>
+        <div className="flex items-center border rounded-lg p-1">
+          <Button
+            variant={viewMode === 'table' ? 'secondary' : 'ghost'}
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setViewMode('table')}
+          >
+            <LayoutList className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setViewMode('grid')}
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </Button>
         </div>
       </div>
 
@@ -264,6 +337,10 @@ export default function DashboardPage() {
               if (customer) setDeleteCustomer({ id, name: customer.name });
             }}
             onToggleStatus={handleToggleStatus}
+            selectedIds={selectedIds}
+            onSelectOne={handleSelectOne}
+            onSelectAll={handleSelectAll}
+            allSelected={allSelected}
           />
         </div>
       ) : null}
@@ -292,11 +369,70 @@ export default function DashboardPage() {
                   if (c) setDeleteCustomer({ id, name: c.name });
                 }}
                 onToggleStatus={handleToggleStatus}
+                selected={selectedIds.has(customer.id)}
+                onSelect={(selected) => handleSelectOne(customer.id, selected)}
               />
             ))
           )}
         </div>
       ) : null}
+
+      {/* Floating Selection Action Bar */}
+      {someSelected && (
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50">
+          <div className="flex items-center gap-3 bg-card border rounded-lg shadow-lg px-4 py-3">
+            <span className="text-sm font-medium">
+              {selectedIds.size} lead{selectedIds.size !== 1 ? 's' : ''} selected
+            </span>
+            <div className="h-4 w-px bg-border" />
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setShowBulkDeleteDialog(true)}
+            >
+              <Trash2 className="h-4 w-4 mr-1" />
+              Delete
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearSelection}
+            >
+              <X className="h-4 w-4 mr-1" />
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <AlertDialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedIds.size} lead{selectedIds.size !== 1 ? 's' : ''}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the selected leads from your database.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkDelete}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Edit Dialog */}
       <EditCustomerDialog
