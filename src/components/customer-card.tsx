@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Instagram, MessageCircle, Mail, DollarSign, Calendar, MoreVertical, Pencil, Trash2, ExternalLink } from "lucide-react";
+import { Instagram, MessageCircle, Mail, DollarSign, Calendar, MoreVertical, Pencil, Trash2, ExternalLink, Lock } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,27 +38,34 @@ interface ToggleBadgeProps {
   labelActive: string;
   labelInactive: string;
   activeClassName?: string;
+  disabled?: boolean;
+  locked?: boolean;
 }
 
-function ToggleBadge({ active, onClick, icon, labelActive, labelInactive, activeClassName }: ToggleBadgeProps) {
+function ToggleBadge({ active, onClick, icon, labelActive, labelInactive, activeClassName, disabled, locked }: ToggleBadgeProps) {
   return (
     <button
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        onClick?.();
+        if (!disabled) onClick?.();
       }}
+      disabled={disabled}
       className={cn(
         "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200",
-        "border cursor-pointer select-none",
-        "hover:scale-105 active:scale-95",
+        "border select-none",
+        disabled
+          ? "cursor-not-allowed opacity-80"
+          : "cursor-pointer hover:scale-105 active:scale-95",
         active
           ? cn("bg-primary text-primary-foreground border-primary shadow-sm", activeClassName)
-          : "bg-secondary text-secondary-foreground border-secondary/50 hover:bg-secondary/80"
+          : "bg-secondary text-secondary-foreground border-secondary/50",
+        !disabled && !active && "hover:bg-secondary/80"
       )}
     >
       {icon}
       {active ? labelActive : labelInactive}
+      {locked && <Lock className="h-2.5 w-2.5 ml-0.5" />}
     </button>
   );
 }
@@ -108,12 +115,14 @@ export function CustomerCard({ customer, onEdit, onDelete, onToggleStatus }: Cus
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <ToggleBadge
-            active={customer.dmSent}
-            onClick={() => onToggleStatus?.(customer.id, "dmSent", !customer.dmSent)}
+            active={customer.dmSent || !!customer.firstDmDate}
+            onClick={() => !customer.firstDmDate && onToggleStatus?.(customer.id, "dmSent", !customer.dmSent)}
             icon={<MessageCircle className="h-3 w-3" />}
             labelActive="DM Sent"
             labelInactive="DM Pending"
             activeClassName="bg-blue-500 border-blue-500"
+            disabled={!!customer.firstDmDate}
+            locked={!!customer.firstDmDate}
           />
           <ToggleBadge
             active={customer.hasImessage}

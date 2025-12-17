@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { CalendarIcon, Loader2 } from 'lucide-react';
+import { CalendarIcon, Loader2, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -77,22 +77,27 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = 'Save' }: Cu
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
-          <Label htmlFor="dmSent" className="cursor-pointer">
+        <div className={cn(
+          "flex items-center justify-between p-3 rounded-lg border bg-card",
+          formData.firstDmDate && "bg-muted/50"
+        )}>
+          <Label htmlFor="dmSent" className={cn("cursor-pointer flex items-center gap-1.5", formData.firstDmDate && "cursor-not-allowed")}>
             DM Sent
+            {formData.firstDmDate && <Lock className="h-3 w-3 text-muted-foreground" />}
           </Label>
           <Switch
             id="dmSent"
-            checked={formData.dmSent}
+            checked={formData.dmSent || !!formData.firstDmDate}
             onCheckedChange={(checked) => {
-              // Auto-set firstDmDate to today when toggling DM Sent ON
+              // Only allow toggling if no firstDmDate is set
+              if (formData.firstDmDate) return;
               const updates: Partial<CustomerFormData> = { dmSent: checked };
               if (checked && !formData.firstDmDate) {
                 updates.firstDmDate = new Date();
               }
               setFormData({ ...formData, ...updates });
             }}
-            disabled={isLoading}
+            disabled={isLoading || !!formData.firstDmDate}
           />
         </div>
 
@@ -141,7 +146,10 @@ export function CustomerForm({ initialData, onSubmit, submitLabel = 'Save' }: Cu
             <Calendar
               mode="single"
               selected={formData.firstDmDate}
-              onSelect={(date) => setFormData({ ...formData, firstDmDate: date })}
+              onSelect={(date) => {
+                // When a date is selected, auto-set dmSent to true
+                setFormData({ ...formData, firstDmDate: date, dmSent: date ? true : formData.dmSent });
+              }}
               initialFocus
             />
           </PopoverContent>

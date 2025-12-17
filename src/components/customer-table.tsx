@@ -1,7 +1,8 @@
 "use client";
 
 import { format } from "date-fns";
-import { Instagram, MoreVertical, Pencil, Trash2, ExternalLink, Check, X } from "lucide-react";
+import { Instagram, MoreVertical, Pencil, Trash2, ExternalLink, Check, X, Lock } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -38,14 +39,18 @@ interface CustomerTableProps {
   onToggleStatus: (id: string, field: "dmSent" | "hasImessage" | "offerSent", value: boolean) => void;
 }
 
-function StatusBadge({ active, label }: { active: boolean; label: string }) {
+function StatusBadge({ active, label, disabled, locked }: { active: boolean; label: string; disabled?: boolean; locked?: boolean }) {
   return (
     <Badge 
       variant={active ? "default" : "outline"} 
-      className="gap-1 cursor-pointer hover:opacity-80 transition-opacity"
+      className={cn(
+        "gap-1 transition-opacity",
+        disabled ? "cursor-not-allowed opacity-80" : "cursor-pointer hover:opacity-80"
+      )}
     >
       {active ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
       {label}
+      {locked && <Lock className="h-2.5 w-2.5" />}
     </Badge>
   );
 }
@@ -96,8 +101,17 @@ export function CustomerTable({ customers, onEdit, onDelete, onToggleStatus }: C
                 )}
               </TableCell>
               <TableCell>
-                <button onClick={() => onToggleStatus(customer.id, "dmSent", !customer.dmSent)}>
-                  <StatusBadge active={customer.dmSent} label="DM" />
+                <button 
+                  onClick={() => !customer.firstDmDate && onToggleStatus(customer.id, "dmSent", !customer.dmSent)}
+                  disabled={!!customer.firstDmDate}
+                  className={customer.firstDmDate ? "cursor-not-allowed" : ""}
+                >
+                  <StatusBadge 
+                    active={customer.dmSent || !!customer.firstDmDate} 
+                    label="DM" 
+                    disabled={!!customer.firstDmDate}
+                    locked={!!customer.firstDmDate}
+                  />
                 </button>
               </TableCell>
               <TableCell>
